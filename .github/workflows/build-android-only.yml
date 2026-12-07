@@ -28,6 +28,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -51,21 +52,34 @@ jobs:
         run: |
           rustup target add aarch64-linux-android
 
+      - name: Check Available Memory
+        run: |
+          free -h
+          df -h
+          nproc
+
       - name: Prepare Gradle
         run: chmod +x gradlew
 
-      - name: Build Release APK
+      - name: Build Play Release APK
         run: |
-          ./gradlew :app:assembleRelease --stacktrace
+          ./gradlew :app:assemblePlayRelease \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            --max-workers=2 \
+            --no-parallel \
+            --no-daemon \
+            --stacktrace
 
       - name: Locate Generated Files
+        if: always()
         run: |
-          echo "Searching for APK files..."
+          echo "APK files:"
           find . -type f -name "*.apk"
-          echo "Searching for native libraries..."
+          echo "Native libraries:"
           find . -type f -name "*.so"
 
       - name: Upload Android APK
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: ARMSX2_Android_Release
@@ -73,10 +87,11 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload Native ARM64 Libraries
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: ARMSX2_Native_ARM64
           path: |
             platforms/android/app/build/**/arm64-v8a/*.so
-            platforms/android/app/.cxx/**/*.so
+            platforms/android/app/.cxx/**/arm64-v8a/*.so
           if-no-files-found: warn
